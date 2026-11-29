@@ -65,6 +65,10 @@ class MemoryFragment(Base):
     tier = Column(String) # 'Working', 'Semantic', 'Episodic'
     confidence = Column(Float, default=1.0)
     source = Column(String, default="System")
+    agent = Column(String, default="unknown")
+    goal = Column(String, default="")
+    created_at = Column(String, default="")
+    operation_id = Column(String, default="", index=True) # Used for idempotency
 
 class Entity(Base):
     __tablename__ = "entities"

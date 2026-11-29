@@ -1,0 +1,20 @@
+models:
+  conversation:
+    provider: openai
+    model: gpt-4o-mini
+
+  reasoning:
+    provider: anthropic
+    model: claude-3-5-sonnet-20240620
+
+  coding:
+    provider: openai
+    model: gpt-4o
+
+  summarization:
+    provider: ollama
+    model: llama3
+
+  general:
+    provider: mock
+    model: mock-general

@@ -148,7 +148,7 @@
               <h3 class="font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-sm">target</span> Active Goals</h3>
               <button class="text-xs font-medium text-primary hover:text-blue-400">+ New Goal</button>
             </div>
-            <div class="p-4 flex-1 overflow-auto">
+            <div id="goals-container" class="p-4 flex-1 overflow-auto">
               <!-- Goal Item -->
               <div class="border border-subtle rounded-md p-4 mb-4 hover:border-zinc-600 transition-colors cursor-pointer group">
                 <div class="flex justify-between items-start mb-2">
@@ -180,7 +180,7 @@
               <div>> ResearchAgent reading project workspace...</div>
             </div>
             <div class="p-3 border-t border-subtle bg-bg">
-              <input type="text" placeholder="Assign a new goal (e.g. 'Analyze memory leak')..." class="w-full bg-transparent outline-none font-mono text-xs placeholder:text-zinc-600 text-white">
+              <input id="command-input" type="text" placeholder="Assign a new goal (e.g. 'Analyze memory leak')..." class="w-full bg-transparent outline-none font-mono text-xs placeholder:text-zinc-600 text-white">
             </div>
           </div>
         </div>
@@ -193,7 +193,7 @@
             <div class="p-4 border-b border-subtle">
               <h3 class="font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-sm">health_and_safety</span> System Health</h3>
             </div>
-            <div class="p-4 font-mono text-xs flex flex-col gap-3">
+            <div id="health-container" class="p-4 font-mono text-xs flex flex-col gap-3">
               <div class="flex justify-between"><span class="text-muted">Model</span><span class="text-blue-400">llama-3.1-70b-versatile</span></div>
               <div class="flex justify-between"><span class="text-muted">Routing</span><span class="text-white">Cloud Fallback</span></div>
               <div class="flex justify-between"><span class="text-muted">Memory</span><span class="text-success">HEALTHY</span></div>
@@ -208,7 +208,7 @@
             <div class="p-4 border-b border-subtle">
               <h3 class="font-semibold flex items-center gap-2"><span class="material-symbols-outlined text-sm">history</span> Runtime Timeline</h3>
             </div>
-            <div class="p-4 flex-1 overflow-auto font-mono text-[11px] flex flex-col gap-3">
+            <div id="timeline-container" class="p-4 flex-1 overflow-auto font-mono text-[11px] flex flex-col gap-3">
               
               <div class="flex gap-3">
                 <span class="text-muted">10:42:01</span>

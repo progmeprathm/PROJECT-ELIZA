@@ -1,0 +1,53 @@
+# E.L.I.Z.A. User Instructions
+
+Welcome to **E.L.I.Z.A.**, a multi-agent cognitive architecture and operating system. Below are the instructions on how to run and use the different components of the system, including its various milestones and the E.L.I.Z.A. Studio control deck.
+
+## 1. Running ELIZA Studio v0.1 Control Deck
+The Studio is the **Cognitive Engineering / Observability** branch of E.L.I.Z.A. It provides a "Glass Box" view into the system's memory, reasoning, and tool usage.
+
+To launch the web interface:
+```bash
+python run_eliza_studio.py
+```
+Open **`http://127.0.0.1:8000`** in your web browser.
+
+**Key Features:**
+- **Mission Control Dashboard:** A high-density, dark-mode terminal view providing real-time runtime tracking.
+- **Signature Live Panel:** Inspects active thoughts and confidence meters in real-time.
+- **Interactive SVG World Model:** A graph renderer for visualization.
+- **Goal Creation Modal:** Submit goals directly to the ECOS Kernel.
+- **Simulator Sandbox:** Run "what-if" counterfactual predictions.
+- **Hot-swappable Configuration:** Set API keys and execution engines directly from the bottom-left settings pane (no `.env` file modification needed).
+
+## 2. Running the Cognitive Brainstem (Phase 2)
+To execute the core brainstem pipeline (`Observation -> Memory -> Reasoning -> Planning -> Decision -> Action`):
+```bash
+python run_ecos_brainstem.py
+```
+
+## 3. Running ECOS Cognitive Runtime (Phase 3)
+To demonstrate compiled bytecode execution on the Cognitive CPU across the 7-Tier Memory Hierarchy, CFS, and Scientific Discovery Engine:
+```bash
+python run_ecos_runtime.py
+```
+
+## 4. Running Adaptive Feedback Loop (Phase 4)
+To demonstrate empirical feedback loops, CI/CD regression benchmarking, and Hypothesis H1 validation:
+```bash
+python run_ecos_adaptive_loop.py
+```
+
+## 5. Running Cognitive Civilization (Phase 5)
+To demonstrate multi-agent problem-solving across specialized mind nodes (Scientist, Planner, Engineer, Simulator) over the Cognitive Control Protocol (CCP):
+```bash
+python run_ecos_civilization.py
+```
+
+## 6. Running Master Verification Suite
+To execute all verification tests across all 5 architectural phases and the studio backend:
+```bash
+python run_tests.py
+```
+
+> [!TIP]
+> Ensure you are running these commands from the root directory of the E.L.I.Z.A. repository (`c:\aNTIGRAVITY\E.L.I.Z.A`).

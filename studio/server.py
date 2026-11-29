@@ -231,6 +231,7 @@ class ELIZAStudioRequestHandler(BaseHTTPRequestHandler):
             return
 
         elif path == "/api/dashboard":
+            data = {
                 "succeeded": False,
                 "wrong_assumptions": [],
                 "lessons_learned": [],

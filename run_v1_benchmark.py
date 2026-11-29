@@ -8,7 +8,7 @@ from ecos.simulation.long_horizon import LongHorizonSimulation
 from ecos.kernel.runtime import ELIZARuntime
 from ecos.kernel.events import RuntimeEventType
 
-def run_trial(config_name: str, tasks: List[Any], persistent: bool, multi_agent: bool):
+def run_trial(config_name: str, tasks: List[Any], persistent: bool, multi_agent: bool) -> Dict[str, Any]:
     # Initialize a new ELIZARuntime per config for the long sequence
     runtime = ELIZARuntime({"max_model_calls": 5000, "max_runtime_seconds": 600})
     success_count = 0
@@ -51,7 +51,7 @@ def run_trial(config_name: str, tasks: List[Any], persistent: bool, multi_agent:
         "traces": traces
     }
 
-def run_benchmark():
+def run_benchmark() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--mode", choices=["mock", "live"], default="mock")
     parser.add_argument("--seed", type=int, default=42)
@@ -68,15 +68,16 @@ def run_benchmark():
         ("FULL_MULTI_AGENT_ELIZA", True, True)
     ]
     
-    if args.mode == "live" and not os.environ.get("OPENAI_API_KEY"):
+    if args.mode == "live" and not os.environ.get("OPENAI_API_KEY") and not os.environ.get("ANTHROPIC_API_KEY"):
         print("LIVE_MODEL = NOT_RUN\nREASON = credentials unavailable")
-        os.makedirs("docs", exist_ok=True)
-        with open("docs/V1_EXPERIMENT_REPORT.json", "w") as f:
+        os.makedirs("results/v1_1", exist_ok=True)
+        with open("results/v1_1/benchmark.json", "w") as f:
             json.dump({"mode": "live", "status": "NOT_RUN"}, f)
         return
 
     report = {
-        "experiment": "v1_long_horizon",
+        "experiment": "v1.1_live_runtime",
+        "mode": args.mode,
         "seed": args.seed,
         "tasks": args.tasks,
         "conditions": {}
@@ -88,10 +89,10 @@ def run_benchmark():
         print(f"Success: {res['total_success']}/{args.tasks}")
         report["conditions"][name] = res
         
-    os.makedirs("docs", exist_ok=True)
-    with open("docs/V1_EXPERIMENT_REPORT.json", "w") as f:
+    os.makedirs("results/v1_1", exist_ok=True)
+    with open("results/v1_1/benchmark.json", "w") as f:
         json.dump(report, f, indent=2)
-    print("\nSaved docs/V1_EXPERIMENT_REPORT.json")
+    print("\nSaved results/v1_1/benchmark.json")
 
 if __name__ == "__main__":
     run_benchmark()

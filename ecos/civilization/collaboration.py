@@ -45,11 +45,18 @@ class CognitiveCoordinator:
 
         # Stage 3: Engineering Implementation & Bytecode Construction
         if engineer:
-            results["Engineer"] = engineer.process_task(f"Implement architecture for: '{problem_statement}'")
+            eng_res = engineer.process_task(f"Implement architecture for: '{problem_statement}'. Plan: {results.get('Planner', {}).get('result', '')}")
+            results["Engineer"] = eng_res
+            
+            # Failure Handling: if Engineer fails, Planner replans
+            if eng_res.get("status") == "failed" and planner:
+                results["Planner_Replan"] = planner.process_task(f"Replanning required due to engineer failure: {eng_res.get('result', '')}")
+                eng_res2 = engineer.process_task(f"Implement architecture with revised plan: {results.get('Planner_Replan', {}).get('result', '')}")
+                results["Engineer_Retry"] = eng_res2
 
         # Stage 4: Simulation Verification & Audit
         if verifier:
-            results["Verifier"] = verifier.process_task(f"Simulate & verify results for: '{problem_statement}'")
+            results["Verifier"] = verifier.process_task(f"Simulate & verify results for: '{problem_statement}'. Implementation: {results.get('Engineer_Retry', results.get('Engineer', {}))}")
 
         return {
             "project_name": project_name,
