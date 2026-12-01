@@ -1,5 +1,9 @@
 fastapi
 uvicorn
 sqlalchemy
+aiosqlite
 websockets
 pydantic
+httpx
+litellm
+pyyaml

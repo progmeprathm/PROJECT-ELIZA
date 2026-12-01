@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { apiUrl } from '../lib/api';
+import { useState, useEffect } from 'react';
 
 interface Agent {
   id: string;
@@ -12,14 +13,14 @@ export default function Agents() {
   const [agents, setAgents] = useState<Agent[]>([]);
   
   useEffect(() => {
-    fetch('http://localhost:8001/api/agents')
+    fetch(apiUrl('/api/agents'))
       .then(res => res.json())
       .then(data => setAgents(data))
       .catch(err => console.error(err));
   }, []);
 
   const spawnAgent = () => {
-    fetch('http://localhost:8001/api/agents', {
+    fetch(apiUrl('/api/agents'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'New Agent', role: 'Worker', capabilities: '[]' })

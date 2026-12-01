@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { apiUrl } from '../lib/api';
+import { useState, useEffect } from 'react';
 
 interface Document {
   id: string;
@@ -13,7 +14,7 @@ export default function Knowledge() {
   const [selectedDoc, setSelectedDoc] = useState<Document | null>(null);
 
   const searchKnowledge = (q: string) => {
-    fetch(`http://localhost:8001/api/knowledge?q=${encodeURIComponent(q)}`)
+    fetch(apiUrl(`/api/knowledge?q=${encodeURIComponent(q)}`))
       .then(res => res.json())
       .then(data => {
         setDocs(data);

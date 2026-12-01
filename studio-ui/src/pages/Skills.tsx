@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { apiUrl } from '../lib/api';
+import { useState, useEffect } from 'react';
 
 interface Skill {
   id: string;
@@ -11,14 +12,14 @@ export default function Skills() {
   const [skills, setSkills] = useState<Skill[]>([]);
   
   useEffect(() => {
-    fetch('http://localhost:8001/api/skills')
+    fetch(apiUrl('/api/skills'))
       .then(res => res.json())
       .then(data => setSkills(data))
       .catch(err => console.error(err));
   }, []);
 
   const installSkill = () => {
-    fetch('http://localhost:8001/api/skills', {
+    fetch(apiUrl('/api/skills'), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ name: 'new_skill', description: 'A dynamically installed skill' })

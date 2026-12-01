@@ -11,7 +11,14 @@ class MemoryManager:
     def __init__(self) -> None:
         pass
 
-    async def extract_and_store(self, db: AsyncSession, context: Union[str, Dict[str, Any]], source: str = "Chat", operation_id: Optional[str] = None) -> List[str]:
+    async def extract_and_store(
+        self,
+        db: AsyncSession,
+        context: Union[str, Dict[str, Any]],
+        source: str = "Chat",
+        operation_id: Optional[str] = None,
+        project_id: Optional[str] = None,
+    ) -> List[str]:
         """Uses LLM to extract beliefs and facts from text, then stores them."""
         await event_bus.publish("thought_stream", {
             "type": "thought",
@@ -52,6 +59,7 @@ class MemoryManager:
                     source=source,
                     agent=context.get("agent_id", "unknown") if isinstance(context, dict) else "unknown",
                     goal=context.get("goal_id", "") if isinstance(context, dict) else "",
+                    project_id=project_id,
                     created_at=datetime.datetime.now(datetime.timezone.utc).isoformat(),
                     operation_id=operation_id or ""
                 )
@@ -81,20 +89,28 @@ class MemoryManager:
             print(f"Memory extraction failed: {e}")
             return []
 
-    async def retrieve(self, db: AsyncSession, tier: Optional[str] = None, limit: int = 20) -> List[MemoryFragment]:
+    async def retrieve(
+        self,
+        db: AsyncSession,
+        tier: Optional[str] = None,
+        project_id: Optional[str] = None,
+        limit: int = 20,
+    ) -> List[MemoryFragment]:
         query = select(MemoryFragment)
         if tier:
             query = query.filter(MemoryFragment.tier == tier)
+        if project_id:
+            query = query.filter(MemoryFragment.project_id == project_id)
         result = await db.execute(query.limit(limit))
-        memories = result.scalars().all()
-        
-        for mem in memories:
-            await event_bus.publish("telemetry", {
-                "event": "MemoryRetrieved",
-                "memory_id": mem.id,
-                "tier": mem.tier
-            })
-            
-        return list(memories)
+        memories = list(result.scalars().all())
+
+        if memories:
+            await event_bus.emit_event(
+                "MemoryRetrieved",
+                {"count": len(memories), "project_id": project_id, "tier": tier},
+                module="Memory",
+            )
+
+        return memories
 
 memory_manager = MemoryManager()

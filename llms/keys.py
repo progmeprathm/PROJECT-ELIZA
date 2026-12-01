@@ -1,10 +1,36 @@
+import json
 import os
+from pathlib import Path
 from typing import Dict, Optional
 
 # In-memory registry of API keys
 _API_KEYS: Dict[str, str] = {}
 
-def set_api_key(provider: str, api_key: str) -> None:
+
+def _app_keys_path() -> Optional[Path]:
+    try:
+        from ecos.paths import get_keys_file
+        return get_keys_file()
+    except Exception:
+        return None
+
+
+def load_saved_keys() -> None:
+    """Load persisted API keys from AppData keys.json if present."""
+    path = _app_keys_path()
+    if not path or not path.exists():
+        return
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            for provider, key in data.items():
+                if isinstance(provider, str) and isinstance(key, str) and key:
+                    set_api_key(provider, key, persist=False)
+    except Exception:
+        pass
+
+
+def set_api_key(provider: str, api_key: str, persist: bool = True) -> None:
     """
     Set an API key for a specific provider (e.g., 'openai', 'anthropic', 'deepseek', 'mistral').
     This takes precedence and also exports to os.environ.
@@ -14,6 +40,20 @@ def set_api_key(provider: str, api_key: str) -> None:
     # Also set in environment for any adapters that might read os.environ directly
     env_var = f"{provider_normalized.upper()}_API_KEY"
     os.environ[env_var] = api_key
+
+    if persist:
+        path = _app_keys_path()
+        if path:
+            try:
+                existing = {}
+                if path.exists():
+                    existing = json.loads(path.read_text(encoding="utf-8"))
+                if not isinstance(existing, dict):
+                    existing = {}
+                existing[provider_normalized] = api_key
+                path.write_text(json.dumps(existing, indent=2), encoding="utf-8")
+            except Exception:
+                pass
 
 def get_api_key(provider: str) -> Optional[str]:
     """

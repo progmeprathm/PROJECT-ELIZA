@@ -1,0 +1,19 @@
+[package]
+name = "eliza-studio"
+version = "0.1.0"
+description = "E.L.I.Z.A. Personal Intelligence Environment"
+authors = ["E.L.I.Z.A. Architecture Team"]
+edition = "2021"
+
+[lib]
+name = "eliza_studio_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-shell = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

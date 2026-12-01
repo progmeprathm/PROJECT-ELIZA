@@ -1,4 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import { apiUrl } from '../lib/api';
+import { useState, useEffect } from 'react';
 
 const memoryTiers = ['Working', 'Semantic', 'Episodic', 'Long-Term', 'Archived'];
 
@@ -7,7 +8,7 @@ export default function Memory() {
   const [memories, setMemories] = useState<any[]>([]);
 
   useEffect(() => {
-    fetch('http://localhost:8001/api/memory')
+    fetch(apiUrl('/api/memory'))
       .then(res => res.json())
       .then(data => setMemories(data))
       .catch(console.error);

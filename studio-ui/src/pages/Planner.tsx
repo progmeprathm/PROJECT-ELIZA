@@ -1,10 +1,11 @@
-import React, { useState, useEffect } from 'react';
+import { apiUrl } from '../lib/api';
+import { useState, useEffect } from 'react';
 
 export default function Planner() {
   const [activeGoal, setActiveGoal] = useState<any>(null);
 
   useEffect(() => {
-    fetch('http://localhost:8001/api/goals')
+    fetch(apiUrl('/api/goals'))
       .then(res => res.json())
       .then(data => {
         if (data && data.length > 0) {

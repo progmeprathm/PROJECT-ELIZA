@@ -1,125 +1,212 @@
-import React, { useEffect } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { apiUrl } from '../lib/api';
 import { useAppStore } from '../store';
+
+interface Project {
+  id: string;
+  name: string;
+  description: string;
+  status: string;
+}
+
+interface Approval {
+  id: string;
+  goal_id: string;
+  title: string;
+  description: string;
+  action_type: string;
+  status: string;
+}
 
 export default function Home() {
   const navigate = useNavigate();
-  const persona = localStorage.getItem('eliza_persona') || 'User';
-  
-  const goals = useAppStore(state => state.goals);
-  const setGoals = useAppStore(state => state.setGoals);
-  const addGoal = useAppStore(state => state.addGoal);
-  const trace = useAppStore(state => state.trace);
+  const goals = useAppStore((s) => s.goals);
+  const setGoals = useAppStore((s) => s.setGoals);
+  const trace = useAppStore((s) => s.trace);
+  const activeProjectId = useAppStore((s) => s.activeProjectId);
+  const setActiveProjectId = useAppStore((s) => s.setActiveProjectId);
+
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [approvals, setApprovals] = useState<Approval[]>([]);
+  const [modelStatus, setModelStatus] = useState<any>(null);
+  const [intentInput, setIntentInput] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+
+  const refreshData = () => {
+    fetch(apiUrl('/api/goals')).then((r) => r.json()).then(setGoals).catch(() => null);
+    fetch(apiUrl('/api/projects')).then((r) => r.json()).then(setProjects).catch(() => null);
+    fetch(apiUrl('/api/approvals?status=PENDING')).then((r) => r.json()).then(setApprovals).catch(() => null);
+    fetch(apiUrl('/api/models/status')).then((r) => r.json()).then(setModelStatus).catch(() => null);
+  };
 
   useEffect(() => {
-    // 1. Fetch Goals
-    fetch('http://localhost:8001/api/goals')
-      .then(res => res.json())
-      .then(data => setGoals(data))
-      .catch(err => console.error("Failed to fetch goals", err));
-  }, [setGoals]);
+    refreshData();
+  }, []);
 
-  const handleCreateGoal = async () => {
-    const goalTitle = prompt("What is your new goal?");
-    if (!goalTitle) return;
-
-    const newGoalId = `goal_${Date.now()}`;
+  const handleIntentSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!intentInput.trim() || submitting) return;
+    setSubmitting(true);
     try {
-      const res = await fetch('http://localhost:8001/api/goals', {
+      const res = await fetch(apiUrl('/api/intent'), {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ id: newGoalId, title: goalTitle, priority: "High" })
+        body: JSON.stringify({
+          message: intentInput.trim(),
+          project_id: activeProjectId,
+        }),
       });
-      
-      if (res.ok) {
-        const createdGoal = await res.json();
-        addGoal(createdGoal);
-        navigate(`/workspace/${createdGoal.id}`);
-      } else {
-        alert("Failed to create goal. Is the backend running?");
-      }
-    } catch (err) {
-      alert("Failed to connect to the ECOS Kernel.");
+      const data = await res.json();
+      setIntentInput('');
+      navigate(`/chat?conversation_id=${data.conversation_id || ''}`);
+    } finally {
+      setSubmitting(false);
     }
   };
 
-  const currentGoal = goals.length > 0 ? goals[goals.length - 1] : null;
+  const handleResolveApproval = async (id: string, decision: 'APPROVED' | 'REJECTED') => {
+    await fetch(apiUrl(`/api/approvals/${id}/resolve`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ decision }),
+    });
+    refreshData();
+  };
+
+  const runningCount = goals.filter((g) => g.status === 'EXECUTING').length;
 
   return (
-    <div className="p-8 max-w-[1200px] mx-auto animate-[fadeIn_0.3s_ease-out]">
-      <header className="flex justify-between items-end border-b border-md-sys-color-outline-variant pb-6 mb-8">
-        <div>
-          <h1 className="text-3xl font-bold mb-2">Good Morning.</h1>
-          <p className="text-md-sys-color-secondary">Persona: {persona}</p>
+    <div className="p-8 max-w-[1200px] mx-auto animate-[fadeIn_0.3s_ease-out] flex flex-col gap-8">
+      {/* System Status Strip */}
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div className="p-4 rounded-xl bg-md-sys-color-surface border border-md-sys-color-outline-variant">
+          <div className="text-xs font-bold text-md-sys-color-secondary tracking-wider">ACTIVE MODEL</div>
+          <div className="text-sm font-mono mt-1 truncate">
+            {modelStatus?.local_models?.[0]
+              ? `${modelStatus.local_models[0].provider}/${modelStatus.local_models[0].model}`
+              : modelStatus?.active_primary || 'offline-mock'}
+          </div>
         </div>
-        <button 
-          className="bg-md-sys-color-on-surface text-md-sys-color-background px-4 py-2 rounded-lg font-medium flex items-center gap-2 hover:opacity-90"
-          onClick={handleCreateGoal}
-        >
-          <span className="material-symbols-outlined text-sm">add</span>
-          Create New Goal
-        </button>
-      </header>
+        <div className="p-4 rounded-xl bg-md-sys-color-surface border border-md-sys-color-outline-variant">
+          <div className="text-xs font-bold text-md-sys-color-secondary tracking-wider">RUNNING TASKS</div>
+          <div className="text-xl font-bold mt-1">{runningCount}</div>
+        </div>
+        <div className="p-4 rounded-xl bg-md-sys-color-surface border border-md-sys-color-outline-variant">
+          <div className="text-xs font-bold text-md-sys-color-secondary tracking-wider">PENDING APPROVALS</div>
+          <div className="text-xl font-bold mt-1 text-ecos-warning">{approvals.length}</div>
+        </div>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-        {/* Main Focus Column */}
-        <div className="lg:col-span-2 flex flex-col gap-8">
-          
-          <section>
-            <h2 className="text-sm font-bold tracking-wider text-md-sys-color-secondary mb-4">TODAY'S FOCUS</h2>
-            {currentGoal ? (
-              <div 
-                className="p-6 rounded-xl bg-md-sys-color-surface border border-md-sys-color-outline-variant hover:border-md-sys-color-primary cursor-pointer transition-colors"
-                onClick={() => navigate(`/workspace/${currentGoal.id}`)}
+      {/* Central Command Input */}
+      <section className="p-8 rounded-2xl bg-md-sys-color-surface border border-md-sys-color-outline-variant flex flex-col gap-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h1 className="text-2xl font-bold">What would you like to accomplish?</h1>
+          <select
+            value={activeProjectId || ''}
+            onChange={(e) => setActiveProjectId(e.target.value || null)}
+            className="bg-md-sys-color-surface-variant border border-md-sys-color-outline-variant rounded-lg px-3 py-1.5 text-xs"
+          >
+            <option value="">Global (No Project)</option>
+            {projects.map((p) => (
+              <option key={p.id} value={p.id}>
+                Project: {p.name}
+              </option>
+            ))}
+          </select>
+        </div>
+
+        <form onSubmit={handleIntentSubmit} className="flex gap-3">
+          <input
+            type="text"
+            value={intentInput}
+            onChange={(e) => setIntentInput(e.target.value)}
+            placeholder="Ask a question, or describe a multi-step task to plan and execute..."
+            className="flex-1 bg-md-sys-color-surface-variant border border-md-sys-color-outline-variant rounded-xl px-4 py-3 text-sm focus:outline-none focus:border-md-sys-color-primary"
+          />
+          <button
+            type="submit"
+            disabled={submitting}
+            className="bg-md-sys-color-primary text-md-sys-color-on-primary px-6 py-3 rounded-xl font-bold hover:opacity-90 disabled:opacity-50"
+          >
+            {submitting ? 'Thinking...' : 'Run'}
+          </button>
+        </form>
+      </section>
+
+      {/* Pending Approvals */}
+      {approvals.length > 0 && (
+        <section>
+          <h2 className="text-xs font-bold tracking-wider text-md-sys-color-secondary mb-3">PENDING APPROVALS</h2>
+          <div className="flex flex-col gap-3">
+            {approvals.map((apr) => (
+              <div
+                key={apr.id}
+                className="p-4 rounded-xl bg-md-sys-color-surface border border-ecos-warning/50 flex flex-wrap items-center justify-between gap-4"
               >
-                <div className="flex justify-between items-start mb-4">
-                  <div>
-                    <h3 className="font-bold text-xl mb-1">{currentGoal.title}</h3>
-                    <span className="text-xs font-bold tracking-wider text-md-sys-color-secondary">{currentGoal.status} | Priority: {currentGoal.priority}</span>
-                  </div>
-                  <span className="text-2xl font-bold font-mono text-ecos-success">{Math.round(currentGoal.progress)}%</span>
+                <div>
+                  <div className="font-bold text-sm">{apr.title}</div>
+                  <div className="text-xs text-md-sys-color-secondary">{apr.description}</div>
                 </div>
-                <div className="w-full bg-md-sys-color-surface-variant h-2 rounded-full overflow-hidden">
-                  <div className="bg-ecos-success h-full" style={{ width: `${currentGoal.progress}%` }}></div>
+                <div className="flex gap-2">
+                  <button
+                    onClick={() => handleResolveApproval(apr.id, 'REJECTED')}
+                    className="px-3 py-1.5 rounded-lg border border-md-sys-color-outline-variant text-xs font-bold"
+                  >
+                    Reject
+                  </button>
+                  <button
+                    onClick={() => handleResolveApproval(apr.id, 'APPROVED')}
+                    className="px-4 py-1.5 rounded-lg bg-md-sys-color-primary text-md-sys-color-on-primary text-xs font-bold"
+                  >
+                    Approve & Execute
+                  </button>
                 </div>
               </div>
-            ) : (
-              <div className="p-6 rounded-xl border border-dashed border-md-sys-color-outline-variant text-center text-md-sys-color-secondary">
-                No active goals. Create one to begin the Golden Loop.
-              </div>
-            )}
-          </section>
+            ))}
+          </div>
+        </section>
+      )}
 
-          <section>
-            <h2 className="text-sm font-bold tracking-wider text-md-sys-color-secondary mb-4">CURRENT THOUGHT STREAM</h2>
-            <div className="p-6 rounded-xl bg-md-sys-color-surface-variant border border-md-sys-color-outline-variant">
-              <div className="flex items-center gap-3 text-md-sys-color-tertiary font-mono text-sm mb-2">
-                <span className="material-symbols-outlined text-sm animate-spin">sync</span>
-                <span>[{trace.module}]</span>
-              </div>
-              <p className="text-sm text-md-sys-color-secondary ml-7">{trace.content}</p>
+      {/* Continue Working + Live Trace */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2">
+          <h2 className="text-xs font-bold tracking-wider text-md-sys-color-secondary mb-3">CONTINUE WORKING</h2>
+          {projects.length === 0 ? (
+            <div
+              onClick={() => navigate('/projects')}
+              className="p-6 rounded-xl bg-md-sys-color-surface border border-dashed border-md-sys-color-outline-variant cursor-pointer hover:border-md-sys-color-primary text-center text-sm text-md-sys-color-secondary"
+            >
+              No projects yet — click to create your first Project Workspace.
             </div>
-          </section>
-
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {projects.slice(0, 4).map((p) => (
+                <div
+                  key={p.id}
+                  onClick={() => {
+                    setActiveProjectId(p.id);
+                    navigate(`/projects?id=${p.id}`);
+                  }}
+                  className="p-5 rounded-xl bg-md-sys-color-surface border border-md-sys-color-outline-variant hover:border-md-sys-color-primary cursor-pointer transition-colors"
+                >
+                  <div className="font-bold mb-1">{p.name}</div>
+                  <div className="text-xs text-md-sys-color-secondary line-clamp-2">{p.description || 'Local workspace'}</div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Sidebar Column */}
-        <div className="flex flex-col gap-8">
-          
-          <section>
-            <h2 className="text-sm font-bold tracking-wider text-md-sys-color-secondary mb-4">SYSTEM STATS</h2>
-            <div className="grid grid-cols-2 gap-4">
-              <div className="p-4 rounded-xl bg-md-sys-color-surface border border-md-sys-color-outline-variant flex flex-col justify-center items-center">
-                <span className="text-2xl font-bold text-ecos-success mb-1">{goals.length}</span>
-                <span className="text-xs text-md-sys-color-secondary text-center">Active Goals</span>
-              </div>
-              <div className="p-4 rounded-xl bg-md-sys-color-surface border border-md-sys-color-outline-variant flex flex-col justify-center items-center">
-                <span className="text-2xl font-bold text-md-sys-color-primary mb-1">Live</span>
-                <span className="text-xs text-md-sys-color-secondary text-center">WebSocket</span>
-              </div>
-            </div>
-          </section>
-
+        <div>
+          <h2 className="text-xs font-bold tracking-wider text-md-sys-color-secondary mb-3">LIVE KERNEL STREAM</h2>
+          <div
+            onClick={() => navigate('/activity')}
+            className="p-5 rounded-xl bg-md-sys-color-surface border border-md-sys-color-outline-variant cursor-pointer hover:border-md-sys-color-primary"
+          >
+            <div className="text-xs font-mono text-md-sys-color-primary mb-1">[{trace.module}]</div>
+            <div className="text-sm font-mono text-md-sys-color-on-surface">{trace.content}</div>
+          </div>
         </div>
       </div>
     </div>

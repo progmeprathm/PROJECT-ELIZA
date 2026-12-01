@@ -1,4 +1,5 @@
-import React, { useState, useEffect, useRef } from 'react';
+import { apiUrl } from '../lib/api';
+import { useState, useEffect, useRef } from 'react';
 
 const TYPE_COLORS: Record<string, string> = {
   Goal: 'border-yellow-500 bg-yellow-500/20 text-yellow-100',
@@ -23,7 +24,7 @@ export default function WorldModel() {
   const containerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    fetch('http://localhost:8001/api/world')
+    fetch(apiUrl('/api/world'))
       .then(res => res.json())
       .then(data => {
         if (data.entities && data.entities.length > 0) {

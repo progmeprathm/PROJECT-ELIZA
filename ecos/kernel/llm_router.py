@@ -1,11 +1,58 @@
 from litellm import completion
 import os
+from typing import Dict, Any, List
+import httpx
+from .event_bus import event_bus
+
 
 class LLMRouter:
     def __init__(self):
-        # Default to an Open Source AI API (HuggingFace free inference) for initial application
-        self.primary_model = "huggingface/HuggingFaceH4/zephyr-7b-beta"
-        self.fallback_model = "ollama/llama3"
+        self.primary_model = os.environ.get("ELIZA_PRIMARY_MODEL", "huggingface/HuggingFaceH4/zephyr-7b-beta")
+        self.fallback_model = os.environ.get("ELIZA_FALLBACK_MODEL", "ollama/llama3")
+
+    def _active_cloud_model(self) -> tuple[str, str]:
+        if os.environ.get("OPENAI_API_KEY"):
+            return ("openai/gpt-4o-mini", os.environ["OPENAI_API_KEY"])
+        if os.environ.get("ANTHROPIC_API_KEY"):
+            return ("anthropic/claude-3-5-sonnet-20240620", os.environ["ANTHROPIC_API_KEY"])
+        if os.environ.get("GEMINI_API_KEY"):
+            return ("gemini/gemini-2.0-flash", os.environ["GEMINI_API_KEY"])
+        return (self.primary_model, os.environ.get("HUGGINGFACE_API_KEY", ""))
+
+    async def detect_available_models(self) -> Dict[str, Any]:
+        """Auto-detect local Ollama/vLLM servers and configured cloud API keys."""
+        local_models: List[Dict[str, str]] = []
+        try:
+            async with httpx.AsyncClient(timeout=0.5) as client:
+                resp = await client.get("http://127.0.0.1:11434/api/tags")
+                if resp.status_code == 200:
+                    for m in resp.json().get("models", []):
+                        local_models.append({"provider": "ollama", "model": m.get("name", "unknown"), "status": "online"})
+        except Exception:
+            pass
+
+        try:
+            async with httpx.AsyncClient(timeout=0.5) as client:
+                resp = await client.get("http://127.0.0.1:8000/v1/models")
+                if resp.status_code == 200:
+                    for m in resp.json().get("data", []):
+                        local_models.append({"provider": "vllm", "model": m.get("id", "unknown"), "status": "online"})
+        except Exception:
+            pass
+
+        cloud_providers = {
+            "openai": bool(os.environ.get("OPENAI_API_KEY")),
+            "anthropic": bool(os.environ.get("ANTHROPIC_API_KEY")),
+            "gemini": bool(os.environ.get("GEMINI_API_KEY")),
+            "huggingface": bool(os.environ.get("HUGGINGFACE_API_KEY")),
+        }
+        active_model, _ = self._active_cloud_model()
+        return {
+            "active_primary": active_model,
+            "fallback": self.fallback_model,
+            "local_models": local_models,
+            "cloud_providers": cloud_providers,
+        }
 
     async def generate(self, prompt: str, system_prompt: str = "") -> str:
         messages = []
@@ -13,26 +60,33 @@ class LLMRouter:
             messages.append({"role": "system", "content": system_prompt})
         messages.append({"role": "user", "content": prompt})
 
+        model_to_use, api_key = self._active_cloud_model()
         try:
-            # Attempt Cloud Open Source API (HuggingFace Inference API often allows small free requests)
             response = completion(
-                model=self.primary_model,
+                model=model_to_use,
                 messages=messages,
-                api_key=os.environ.get("HUGGINGFACE_API_KEY", "") # Empty string allows anonymous requests if supported
+                api_key=api_key,
             )
             return response.choices[0].message.content
         except Exception as e:
-            print(f"Cloud model failed ({e}). Falling back to local AI ({self.fallback_model})...")
+            await event_bus.emit_event(
+                "ModelRouterFailover",
+                {"from_model": model_to_use, "to_model": self.fallback_model, "reason": str(e)},
+                module="ModelRouter",
+            )
             try:
-                # Attempt Local Model (requires Ollama running on localhost:11434)
                 response = completion(
                     model=self.fallback_model,
                     messages=messages,
-                    api_base="http://localhost:11434"
+                    api_base="http://localhost:11434",
                 )
                 return response.choices[0].message.content
             except Exception as fallback_e:
-                print(f"Fallback model failed ({fallback_e}). Using Tertiary Mock Engine.")
+                await event_bus.emit_event(
+                    "ModelRouterFailover",
+                    {"from_model": self.fallback_model, "to_model": "mock-engine", "reason": str(fallback_e)},
+                    module="ModelRouter",
+                )
                 # If this is a planning request, return mock JSON so the UI doesn't crash
                 if "Planner module" in system_prompt:
                     return '''
